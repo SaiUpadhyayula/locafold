@@ -1,0 +1,18 @@
+{
+  "id": "/",
+  "name": "Locafold Local File Tools",
+  "short_name": "Locafold",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f5f7f4",
+  "theme_color": "#143e36",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
