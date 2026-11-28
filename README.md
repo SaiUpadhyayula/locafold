@@ -1,5 +1,7 @@
 # Locafold
 
+Live app: [locafold.pages.dev](https://locafold.pages.dev/).
+
 Local file tools built with React, TypeScript, and Vite. Files are processed in browser memory, with no uploads, accounts, document storage, or third-party scripts.
 
 ## Current implementation
