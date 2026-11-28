@@ -6,17 +6,18 @@ Local file tools built with React, TypeScript, and Vite. Files are processed in 
 
 ## Current implementation
 
-This implements the web foundation, initial Image Toolkit, and initial PDF merge workflow; it is not the completed PRD MVP.
+This implements the web foundation, initial Image Toolkit, and initial PDF merge and compression workflows; it is not the completed PRD MVP.
 
 - Image import with signature checks and conservative allocation limits.
 - Worker-based JPEG, PNG, and WebP conversion, resizing, rotation, flipping, and numeric percentage cropping.
 - Optional decimal size targets with bounded quality search and explicitly permitted downscaling. Success requires actual output bytes to be strictly below the target.
 - Source and output previews, local downloads, progress, cancellation, reset, and temporary resource cleanup.
 - PDF import and feature inspection, file/page ordering, worker-based merging, bounded page previews, and local PDF downloads. Unsupported preservation cases are blocked.
+- PDF compression with decimal targets, lossless compaction, supported embedded-image recompression, quality levels, opt-in downscaling, signature protection, previews, cancellation, and offline execution. See [compression support](docs/pdf-compression.md).
 - Production service worker that caches only an explicit list of application assets, including processing workers and PDF rendering assets.
 - GitHub Actions for validation, browser tests, build artifacts, and opt-in Cloudflare Pages deployment.
 
-PDF compression, merge-then-compress, and images-to-PDF remain planned. PDF merge copies original pages and scanned-image streams without rasterizing or re-encoding. Empty form containers and unused objects do not block merging. When detected features need changes, explicit acknowledgement permits read-only form appearances and removal of document-level structure and link/action behavior; digital signature validity is not retained. Encrypted files, XFA forms, optional layers, and unsupported appearances remain blocked. Large scan images can still be merged when they exceed the preview limit. See the [PDF support matrix](docs/pdf-support.md) for limits and evidence. Interactive crop handles/presets, complete image metadata handling, mm/cm/in controls, advanced codecs, and native mobile packaging remain outstanding. Millimeter/DPI input currently computes pixels only; it does not write custom density metadata. PNG compression uses lossless browser encoding; quality controls do not reduce PNG size.
+Merge-then-compress and images-to-PDF remain planned. PDF compression currently supports a conservative subset of embedded image formats and leaves unsupported images unchanged; some targets cannot be reached. PDF merge copies original pages and scanned-image streams without rasterizing or re-encoding. Empty form containers and unused objects do not block merging. When detected features need changes, explicit acknowledgement permits read-only form appearances and removal of document-level structure and link/action behavior; digital signature validity is not retained. Encrypted files, XFA forms, optional layers, and unsupported appearances remain blocked. Large scan images can still be merged when they exceed the preview limit. See the [PDF support matrix](docs/pdf-support.md) for limits and evidence. Interactive crop handles/presets, complete image metadata handling, mm/cm/in controls, advanced codecs, and native mobile packaging remain outstanding. Millimeter/DPI input currently computes pixels only; it does not write custom density metadata. PNG compression uses lossless browser encoding; quality controls do not reduce PNG size.
 
 Initial image limits are 20 MB input, 24 megapixels decoded/output, and 10,000 pixels per side. These are conservative configuration values awaiting real-device benchmarks. Animated PNG/WebP inputs are rejected. Main-thread decoding for initial preview and worker processing both require `createImageBitmap`; processing also requires `OffscreenCanvas`. Unsupported APIs produce errors. Browser verification and memory benchmarking are release gates.
 

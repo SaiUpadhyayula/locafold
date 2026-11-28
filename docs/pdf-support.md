@@ -1,6 +1,6 @@
 # Initial PDF merge support
 
-This is an initial PDF milestone, not the completed PDF MVP. Compression, merge then compress, and images-to-PDF remain planned. Extraction and the full page organizer remain P1 work.
+This is an initial PDF milestone, not the completed PDF MVP. Compression is available with the [documented image/feature limits](pdf-compression.md). Merge then compress and images-to-PDF remain planned. Extraction and the full page organizer remain P1 work.
 
 ## Supported operations
 

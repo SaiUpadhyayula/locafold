@@ -4,15 +4,19 @@ import {
   PDFName,
   PDFRawStream,
   PDFArray,
-  EncryptedPDFError,
   PDFObject,
   PDFNumber,
-  PDFString,
-  PDFHexString,
   PDFBool,
 } from 'pdf-lib';
 
 import { PDF_LIMITS } from './limits';
+import { loadPdf } from './document';
+import { isSignedDictionary } from './signatures';
+export {
+  compressPdf,
+  type PdfCompressionOptions,
+  type PdfCompressionResult,
+} from './compress';
 export { PDF_LIMITS } from './limits';
 
 export interface PdfPageInfo {
@@ -28,6 +32,7 @@ export interface PdfInspection {
   blockers: string[];
   warnings: string[];
   previewLimited: boolean;
+  hasSignatures: boolean;
 }
 
 export interface PdfPageSource {
@@ -37,39 +42,6 @@ export interface PdfPageSource {
 export interface PdfMergeResult {
   blob: Blob;
   pageCount: number;
-}
-
-async function loadPdf(bytes: Uint8Array) {
-  if (!bytes.length || bytes.length > PDF_LIMITS.bytes)
-    throw new Error('Choose PDFs up to 20 MB each.');
-  if (String.fromCharCode(...bytes.subarray(0, 5)) !== '%PDF-')
-    throw new Error('This file is not a PDF. Choose a valid PDF document.');
-  try {
-    const document = await PDFDocument.load(bytes, {
-      updateMetadata: false,
-      throwOnInvalidObject: true,
-      capNumbers: false,
-    });
-    if (!document.getPageCount() || document.getPageCount() > PDF_LIMITS.pages)
-      throw new Error('Use PDFs with 1 to 200 pages.');
-    return document;
-  } catch (error) {
-    if (
-      error instanceof EncryptedPDFError ||
-      (error instanceof Error && error.message.includes('encrypted'))
-    )
-      throw new Error(
-        'Encrypted PDFs are not supported. Provide an unlocked copy.',
-      );
-    if (
-      error instanceof Error &&
-      error.message === 'Use PDFs with 1 to 200 pages.'
-    )
-      throw error;
-    throw new Error(
-      'This PDF could not be read safely. Try exporting a new copy.',
-    );
-  }
 }
 
 // Inspect features in their actual PDF context. Unreferenced objects and arbitrary
@@ -129,35 +101,14 @@ function inspectDocument(document: PDFDocument): PdfInspection {
         blockers.add('The PDF form structure could not be read safely.');
     }
   }
+  let hasSignatures = false;
   function checkSignature(value: PDFObject | undefined) {
-    if (!(value instanceof PDFDict)) return;
-    const range = lookup(value, 'ByteRange');
-    const contents = lookup(value, 'Contents');
-    if (
-      range instanceof PDFArray &&
-      range.size() >= 4 &&
-      range.size() % 2 === 0 &&
-      range.asArray().every((entry) => {
-        const value = document.context.lookup(entry);
-        return (
-          value instanceof PDFNumber &&
-          Number.isSafeInteger(value.asNumber()) &&
-          value.asNumber() >= 0
-        );
-      }) &&
-      range
-        .asArray()
-        .some(
-          (entry, index) =>
-            index % 2 === 1 &&
-            (document.context.lookup(entry) as PDFNumber).asNumber() > 0,
-        ) &&
-      (contents instanceof PDFString || contents instanceof PDFHexString) &&
-      contents.asBytes().some((byte) => byte !== 0)
-    )
+    if (value instanceof PDFDict && isSignedDictionary(document, value)) {
+      hasSignatures = true;
       warnings.add(
         'Existing digital signatures will not remain valid in the merged PDF. Signature authenticity is not checked.',
       );
+    }
   }
   // Follow only reachable objects, resolving indirect dimensions before testing them.
   const visited = new Set<PDFObject>();
@@ -263,6 +214,7 @@ function inspectDocument(document: PDFDocument): PdfInspection {
     blockers: [...blockers],
     warnings: [...warnings],
     previewLimited,
+    hasSignatures,
   };
 }
 

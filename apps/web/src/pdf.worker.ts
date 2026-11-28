@@ -2,11 +2,19 @@
 import {
   inspectPdf,
   mergePdfs,
+  compressPdf,
+  type PdfCompressionOptions,
   type PdfPageSource,
 } from '../../../packages/pdf-engine/src';
 
 export type PdfRequest =
   | { id: number; operation: 'inspect'; files: File[] }
+  | {
+      id: number;
+      operation: 'compress';
+      files: File[];
+      options: PdfCompressionOptions;
+    }
   | {
       id: number;
       operation: 'merge';
@@ -26,6 +34,14 @@ self.onmessage = async ({ data }: MessageEvent<PdfRequest>) => {
         );
       }
       self.postMessage({ id, type: 'inspected', inspections });
+    } else if (data.operation === 'compress') {
+      if (files.length !== 1) throw new Error('Choose one PDF to compress.');
+      const result = await compressPdf(
+        new Uint8Array(await files[0].arrayBuffer()),
+        data.options,
+        (stage) => self.postMessage({ id, type: 'progress', stage }),
+      );
+      self.postMessage({ id, type: 'done', result });
     } else {
       const inputs = [];
       for (const file of files)

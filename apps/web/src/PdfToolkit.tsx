@@ -8,6 +8,7 @@ import type {
 import { PDF_LIMITS } from '../../../packages/pdf-engine/src/limits';
 import type { PdfRequest } from './pdf.worker';
 import { PdfPreview } from './PdfPreview';
+import { PdfCompressor } from './PdfCompressor';
 
 type SelectedPdf = { file: File; inspection: PdfInspection };
 type PdfResponse = {
@@ -20,6 +21,66 @@ type PdfResponse = {
 };
 
 export function PdfToolkit() {
+  const [tool, setTool] = useState<'merge' | 'compress'>('merge');
+  return (
+    <>
+      <div
+        className="actions pdf-tool-tabs"
+        role="tablist"
+        aria-label="PDF tool"
+        onKeyDown={(event) => {
+          if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key))
+            return;
+          event.preventDefault();
+          const next =
+            event.key === 'Home'
+              ? 'merge'
+              : event.key === 'End'
+                ? 'compress'
+                : tool === 'merge'
+                  ? 'compress'
+                  : 'merge';
+          setTool(next);
+          event.currentTarget
+            .querySelector<HTMLButtonElement>(`#pdf-tab-${next}`)
+            ?.focus();
+        }}
+      >
+        <button
+          role="tab"
+          id="pdf-tab-merge"
+          aria-controls="pdf-tool-content"
+          tabIndex={tool === 'merge' ? 0 : -1}
+          aria-selected={tool === 'merge'}
+          className={tool === 'merge' ? 'primary' : ''}
+          onClick={() => setTool('merge')}
+        >
+          Merge PDFs
+        </button>
+        <button
+          role="tab"
+          id="pdf-tab-compress"
+          aria-controls="pdf-tool-content"
+          tabIndex={tool === 'compress' ? 0 : -1}
+          aria-selected={tool === 'compress'}
+          className={tool === 'compress' ? 'primary' : ''}
+          onClick={() => setTool('compress')}
+        >
+          Compress PDF
+        </button>
+      </div>
+      <div
+        id="pdf-tool-content"
+        role="tabpanel"
+        aria-labelledby={`pdf-tab-${tool}`}
+      >
+        {tool === 'merge' ? <PdfMerger /> : <PdfCompressor />}
+      </div>
+    </>
+  );
+}
+
+function PdfMerger() {
   const [documents, setDocuments] = useState<SelectedPdf[]>([]);
   const [order, setOrder] = useState<PdfPageSource[]>([]);
   const [busy, setBusy] = useState(false);
@@ -193,8 +254,8 @@ export function PdfToolkit() {
         <span className="tag">ON YOUR DEVICE</span>
       </div>
       <p>
-        Merge PDFs without turning pages into images. Compression and
-        images-to-PDF are planned next.
+        Merge original PDF pages, or open Compress PDF to reduce a document's
+        size. Images-to-PDF is planned next.
       </p>
       <div
         className="dropzone"

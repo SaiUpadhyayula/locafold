@@ -222,7 +222,7 @@ export function App() {
           </h1>
           <p>
             Make everyday files work for you. Resize, convert and compress
-            images, and merge PDFs right on your device.
+            images, and merge or compress PDFs right on your device.
           </p>
           <div className="intro-facts">
             <span>✓ No accounts</span>
@@ -256,7 +256,7 @@ export function App() {
             >
               <span aria-hidden="true">▤</span>
               <span>
-                PDF Toolkit<small>Inspect, order & merge</small>
+                PDF Toolkit<small>Merge & compress</small>
               </span>
             </button>
             <div className="local-note">

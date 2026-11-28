@@ -659,3 +659,10 @@ footer small {
   height: auto;
   border: 1px solid var(--line);
 }
+
+.pdf-tool-tabs {
+  margin: 0 0 24px;
+}
+.pdf-compression-settings {
+  margin-top: 20px;
+}
