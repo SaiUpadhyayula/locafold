@@ -97,7 +97,9 @@ test('reports infeasible targets and invalidates stale results on changes', asyn
     page.getByRole('heading', { name: 'Target not met.', exact: true }),
   ).toBeVisible();
   await expect(page.getByRole('link', { name: 'Download PNG' })).toBeVisible();
-  await page.getByLabel('Rotation', { exact: true }).selectOption('90');
+  await page
+    .getByRole('combobox', { name: 'Rotation', exact: true })
+    .selectOption('90');
   await expect(page.getByRole('link', { name: 'Download PNG' })).toHaveCount(0);
 });
 
