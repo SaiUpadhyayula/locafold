@@ -78,7 +78,7 @@ test('converts on device, exports exact dimensions, and makes no document reques
     expect(url.origin).toBe('http://127.0.0.1:4173');
     expect(
       url.pathname === '/' ||
-        /^\/(assets\/[^/]+|index\.html|sw\.js|manifest\.webmanifest|icon\.svg)$/.test(
+        /^\/(assets\/[^/]+|index\.html|sw\.js|manifest\.webmanifest|icon\.svg|pdf-third-party-notices\.txt)$/.test(
           url.pathname,
         ),
     ).toBeTruthy();

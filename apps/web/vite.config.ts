@@ -4,22 +4,53 @@ import { fileURLToPath } from 'node:url';
 import { defineConfig, type Plugin } from 'vite';
 
 function offlineAssets(): Plugin {
+  const fallbacks = [
+    'jbig2_nowasm_fallback.js',
+    'openjpeg_nowasm_fallback.js',
+  ].map((name) => ({
+    path: `/assets/${name}`,
+    source: readFileSync(
+      new URL(`../../node_modules/pdfjs-dist/wasm/${name}`, import.meta.url),
+    ),
+  }));
   return {
     name: 'locafold-offline-assets',
-    apply: 'build',
+    configureServer(server) {
+      server.middlewares.use((request, response, next) => {
+        const fallback = fallbacks.find(({ path }) => path === request.url);
+        if (!fallback) {
+          next();
+          return;
+        }
+        response.setHeader('Content-Type', 'text/javascript');
+        response.end(fallback.source);
+      });
+    },
     generateBundle(_, bundle) {
+      for (const fallback of fallbacks)
+        this.emitFile({
+          type: 'asset',
+          fileName: fallback.path.slice(1),
+          source: fallback.source,
+        });
       const assets = [
-        '/',
-        '/index.html',
-        '/icon.svg',
-        '/manifest.webmanifest',
-        ...Object.keys(bundle).map((name) => `/${name}`),
+        ...new Set([
+          '/',
+          '/index.html',
+          '/icon.svg',
+          '/manifest.webmanifest',
+          '/pdf-third-party-notices.txt',
+          ...fallbacks.map(({ path }) => path),
+          ...Object.keys(bundle).map((name) => `/${name}`),
+        ]),
       ];
       const hash = createHash('sha256');
+      for (const fallback of fallbacks) hash.update(fallback.source);
       for (const path of [
         'index.html',
         'public/icon.svg',
         'public/manifest.webmanifest',
+        'public/pdf-third-party-notices.txt',
       ]) {
         hash.update(readFileSync(new URL(path, import.meta.url)));
       }

@@ -2,7 +2,7 @@
 
 Implement the P0 workflows in [the PRD](localfile_tools_prd.md) as a static React and TypeScript PWA, with all document processing on-device. Establish PDF preservation capabilities, image metadata support, and mobile memory limits before committing to release scope. Ship the web application first; package mobile apps and add P1 tools afterward.
 
-This repository currently contains only the PRD and repository guidelines. The layout, commands, budgets, and estimates below are proposed implementation decisions, not existing tooling or measured capabilities.
+The repository implements the web foundation, initial image workflows, and an initial PDF inspection/order/merge workflow. See README.md and docs/pdf-support.md for current capabilities. Remaining milestones, budgets, and estimates below are planning decisions, not completed functionality or measured device capabilities.
 
 ## 1. Scope and release gates
 

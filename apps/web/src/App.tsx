@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import {
   formatBytes,
   inspectImage,
@@ -12,6 +12,10 @@ import type {
   ImageResult,
 } from '../../../packages/image-engine/src';
 import { registerOffline } from './offline';
+
+const PdfToolkit = lazy(() =>
+  import('./PdfToolkit').then((module) => ({ default: module.PdfToolkit })),
+);
 
 const defaults: ImageOptions = {
   mime: 'image/jpeg',
@@ -218,7 +222,7 @@ export function App() {
           </h1>
           <p>
             Make everyday files work for you. Resize, convert and compress
-            images right on your device.
+            images, and merge PDFs right on your device.
           </p>
           <div className="intro-facts">
             <span>✓ No accounts</span>
@@ -252,7 +256,7 @@ export function App() {
             >
               <span aria-hidden="true">▤</span>
               <span>
-                PDF Toolkit<small>Coming in the next milestone</small>
+                PDF Toolkit<small>Inspect, order & merge</small>
               </span>
             </button>
             <div className="local-note">
@@ -271,21 +275,9 @@ export function App() {
             aria-label={toolkit === 'image' ? 'Image editor' : 'PDF toolkit'}
           >
             {toolkit === 'pdf' ? (
-              <div className="planned">
-                <span className="tag">PLANNED</span>
-                <h2>PDF tools are on the way.</h2>
-                <p>
-                  Merge documents, turn images into PDFs, and compress with
-                  clear quality choices.
-                </p>
-                <p>
-                  We’re verifying page and feature preservation before enabling
-                  these tools. Try the Image Toolkit today.
-                </p>
-                <button className="primary" onClick={() => setToolkit('image')}>
-                  Open Image Toolkit
-                </button>
-              </div>
+              <Suspense fallback={<p role="status">Loading PDF tools…</p>}>
+                <PdfToolkit />
+              </Suspense>
             ) : (
               <>
                 <div className="panel-title">
@@ -747,7 +739,7 @@ export function App() {
           </div>
           <div>
             <strong>Ready to go offline</strong>
-            <p>After setup, image tools keep working without a connection.</p>
+            <p>After setup, image and PDF tools work without a connection.</p>
           </div>
         </section>
       </main>

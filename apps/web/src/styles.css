@@ -626,3 +626,36 @@ footer small {
     animation: none !important;
   }
 }
+
+.pdf-files,
+.pdf-pages {
+  padding-left: 24px;
+}
+.pdf-files li,
+.pdf-pages li {
+  margin-bottom: 12px;
+  padding: 10px;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.pdf-files small {
+  display: block;
+}
+.pdf-files .actions,
+.pdf-pages .actions {
+  margin-top: 6px;
+}
+.pdf-review {
+  margin-top: 24px;
+}
+.pdf-review label,
+.pdf-review small {
+  display: block;
+  margin-bottom: 10px;
+}
+.pdf-preview canvas {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border: 1px solid var(--line);
+}
