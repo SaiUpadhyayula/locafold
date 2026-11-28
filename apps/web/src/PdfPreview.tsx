@@ -94,7 +94,7 @@ export function PdfPreview({
         task = pdfPage.render({
           canvas: canvas.current,
           viewport,
-          annotationMode: 0,
+          annotationMode: 1,
         });
         await task.promise;
         if (active) {

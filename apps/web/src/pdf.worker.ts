@@ -7,7 +7,13 @@ import {
 
 export type PdfRequest =
   | { id: number; operation: 'inspect'; files: File[] }
-  | { id: number; operation: 'merge'; files: File[]; order: PdfPageSource[] };
+  | {
+      id: number;
+      operation: 'merge';
+      files: File[];
+      order: PdfPageSource[];
+      acknowledgeFeatureChanges: boolean;
+    };
 
 self.onmessage = async ({ data }: MessageEvent<PdfRequest>) => {
   const { id, files } = data;
@@ -24,8 +30,11 @@ self.onmessage = async ({ data }: MessageEvent<PdfRequest>) => {
       const inputs = [];
       for (const file of files)
         inputs.push(new Uint8Array(await file.arrayBuffer()));
-      const result = await mergePdfs(inputs, data.order, (stage) =>
-        self.postMessage({ id, type: 'progress', stage }),
+      const result = await mergePdfs(
+        inputs,
+        data.order,
+        (stage) => self.postMessage({ id, type: 'progress', stage }),
+        { acknowledgeFeatureChanges: data.acknowledgeFeatureChanges },
       );
       self.postMessage({ id, type: 'done', result });
     }

@@ -29,6 +29,7 @@ export function PdfToolkit() {
   const [url, setUrl] = useState<string>();
   const [previewPage, setPreviewPage] = useState(0);
   const [reviewed, setReviewed] = useState(false);
+  const [acknowledged, setAcknowledged] = useState(false);
   const [dragged, setDragged] = useState<number>();
   const worker = useRef<Worker | null>(null);
   const job = useRef(0);
@@ -137,6 +138,7 @@ export function PdfToolkit() {
     invalidate();
     setDocuments([]);
     setOrder([]);
+    setAcknowledged(false);
     if (
       files.length > PDF_LIMITS.files ||
       files.some((file) => !file.size || file.size > PDF_LIMITS.bytes) ||
@@ -172,6 +174,12 @@ export function PdfToolkit() {
   const blockers = [
     ...new Set(documents.flatMap(({ inspection }) => inspection.blockers)),
   ];
+  const warnings = [
+    ...new Set(documents.flatMap(({ inspection }) => inspection.warnings)),
+  ];
+  const previewLimited = documents.some(
+    ({ inspection }) => inspection.previewLimited,
+  );
   const source = order[previewPage];
   const previewBlob = result?.blob ?? (source && documents[source.file]?.file);
 
@@ -295,34 +303,73 @@ export function PdfToolkit() {
           </fieldset>
           {blockers.length > 0 && (
             <div className="error" role="alert">
-              <strong>These PDFs cannot be merged safely yet.</strong>
+              <strong>These PDFs need attention before merging.</strong>
               <ul>
                 {blockers.map((blocker) => (
                   <li key={blocker}>{blocker}</li>
                 ))}
               </ul>
               <p>
-                Use documents without these features. The originals remain
-                unchanged.
+                Export a standard, read-only PDF from the original application
+                and try again. The originals remain unchanged.
               </p>
             </div>
           )}
+          {warnings.length > 0 && (
+            <div className="result" aria-label="PDF feature changes">
+              <strong>Merge original PDF pages</strong>
+              <p>
+                Scanned images and page content are copied without rasterizing
+                or re-encoding. These document features will change:
+              </p>
+              <ul>
+                {warnings.map((warning) => (
+                  <li key={warning}>{warning}</li>
+                ))}
+              </ul>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={acknowledged}
+                  disabled={busy}
+                  onChange={(event) => {
+                    invalidate();
+                    setAcknowledged(event.target.checked);
+                  }}
+                />{' '}
+                I understand and accept these PDF feature changes.
+              </label>
+            </div>
+          )}
+          {previewLimited && (
+            <p className="stage">
+              Some images exceed the preview's 24-megapixel limit and may be
+              omitted from the preview. They will be copied unchanged into the
+              merged PDF. Review the download in your PDF viewer.
+            </p>
+          )}
           <p>
             <small>
-              Supported initially: plain text and scanned PDFs. Source document
-              metadata is not carried into the merged file. Review the output in
-              your PDF viewer.
+              Merge original PDF pages without converting them to images. Source
+              document metadata is not carried into the merged file. Review the
+              output in your PDF viewer.
             </small>
           </p>
           <div className="actions">
             <button
               className="primary"
-              disabled={busy || documents.length < 2 || blockers.length > 0}
+              disabled={
+                busy ||
+                documents.length < 2 ||
+                blockers.length > 0 ||
+                (warnings.length > 0 && !acknowledged)
+              }
               onClick={() =>
                 run({
                   operation: 'merge',
                   files: documents.map(({ file }) => file),
                   order,
+                  acknowledgeFeatureChanges: acknowledged,
                 })
               }
             >
@@ -353,6 +400,7 @@ export function PdfToolkit() {
               invalidate();
               setDocuments([]);
               setOrder([]);
+              setAcknowledged(false);
             }}
           >
             Start over
@@ -374,7 +422,7 @@ export function PdfToolkit() {
             {result.pageCount} pages · {result.blob.size.toLocaleString()} bytes
             ({formatBytes(result.blob.size)})
           </p>
-          {reviewed && url ? (
+          {url ? (
             <a
               className="primary download"
               href={url}
@@ -383,7 +431,13 @@ export function PdfToolkit() {
               Download PDF
             </a>
           ) : (
-            <p>Preparing output preview before download…</p>
+            <p>Preparing local download…</p>
+          )}
+          {!reviewed && (
+            <p>
+              Preview is loading or unavailable. Review the downloaded PDF in
+              your PDF viewer.
+            </p>
           )}
         </div>
       )}

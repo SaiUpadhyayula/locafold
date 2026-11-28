@@ -1,6 +1,18 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
-import { PDFDocument, PDFName, StandardFonts, rgb } from 'pdf-lib';
+import {
+  PDFDocument,
+  PDFName,
+  PDFRawStream,
+  PDFNumber,
+  PDFHexString,
+  StandardFonts,
+  rgb,
+  drawObject,
+  pushGraphicsState,
+  popGraphicsState,
+  scale,
+} from 'pdf-lib';
 
 async function fixture(name: string, width: number, form = false) {
   const document = await PDFDocument.create();
@@ -58,6 +70,9 @@ test('merges reordered PDFs locally, previews actual output, and exports verifie
   await expect(
     page.getByRole('img', { name: 'PDF page 1 preview' }),
   ).toHaveAttribute('height', '600');
+  await expect(
+    page.getByText('Preview ready. Review each page before saving.'),
+  ).toBeVisible();
   const pixel = await page
     .getByRole('img', { name: 'PDF page 1 preview' })
     .evaluate((canvas: HTMLCanvasElement) => [
@@ -123,7 +138,7 @@ test('merges reordered PDFs locally, previews actual output, and exports verifie
   }
 });
 
-test('blocks forms and rejects disguised PDF input, then recovers', async ({
+test('requires consent for existing form appearances and rejects disguised PDF input, then recovers', async ({
   page,
 }) => {
   await page.goto('/');
@@ -134,12 +149,18 @@ test('blocks forms and rejects disguised PDF input, then recovers', async ({
       await fixture('plain', 300),
       await fixture('form', 350, true),
     ]);
-  await expect(page.getByRole('alert')).toContainText(
-    'Forms are not yet supported',
-  );
+  await expect(
+    page.getByLabel('PDF feature changes', { exact: true }),
+  ).toContainText('Form fields will become read-only');
+  await expect(page.getByRole('alert')).toHaveCount(0);
   await expect(
     page.getByRole('button', { name: 'Merge PDFs', exact: true }),
   ).toBeDisabled();
+  await page
+    .getByLabel('I understand and accept these PDF feature changes.')
+    .check();
+  await page.getByRole('button', { name: 'Merge PDFs', exact: true }).click();
+  await expect(page.getByRole('link', { name: 'Download PDF' })).toBeVisible();
   await page.getByRole('button', { name: 'Start over' }).click();
   await page.getByLabel('Choose PDFs').setInputFiles({
     name: 'pretend.pdf',
@@ -286,6 +307,9 @@ test('preserves a scanned image and renders it under the configured production C
     await expect(
       page.getByRole('link', { name: 'Download PDF' }),
     ).toBeVisible();
+    await expect(
+      page.getByText('Preview ready. Review each page before saving.'),
+    ).toBeVisible();
     expect(
       await page
         .getByRole('img', { name: 'PDF page 1 preview' })
@@ -301,4 +325,168 @@ test('preserves a scanned image and renders it under the configured production C
   } finally {
     await context.close();
   }
+});
+
+async function scannedFixture(large = false, features = false) {
+  const document = await PDFDocument.create();
+  const page = document.addPage([300, 400]);
+  const width = large ? 6000 : 1;
+  const height = large ? 4001 : 1;
+  const image = document.context.flateStream(
+    new Uint8Array(width * height).fill(128),
+    {
+      Type: 'XObject',
+      Subtype: 'Image',
+      ColorSpace: 'DeviceGray',
+      BitsPerComponent: 8,
+      Width: document.context.register(PDFNumber.of(width)),
+      Height: document.context.register(PDFNumber.of(height)),
+    },
+  );
+  const key = page.node.newXObject('Scan', document.context.register(image));
+  page.pushOperators(
+    pushGraphicsState(),
+    scale(300, 400),
+    drawObject(key),
+    popGraphicsState(),
+  );
+  document.catalog.set(PDFName.of('Lang'), document.context.obj('en-US'));
+  document.catalog.set(
+    PDFName.of('AcroForm'),
+    document.context.obj({ Fields: [] }),
+  );
+  // Old scanner/template objects are not live features of this document.
+  document.context.register(
+    document.context.obj({
+      Type: 'Sig',
+      ByteRange: [0, 1, 2, 3],
+      Contents: PDFHexString.of('0102'),
+      FT: 'Sig',
+      A: {},
+      Annots: [{}],
+      StructTreeRoot: {},
+    }),
+  );
+  if (features) {
+    document.catalog.set(
+      PDFName.of('StructTreeRoot'),
+      document.context.obj({ Type: 'StructTreeRoot', K: [] }),
+    );
+    document.catalog.set(
+      PDFName.of('Perms'),
+      document.context.obj({
+        DocMDP: document.context.register(
+          document.context.obj({
+            Type: 'Sig',
+            ByteRange: [0, 1, 2, 3],
+            Contents: PDFHexString.of('0102'),
+          }),
+        ),
+      }),
+    );
+    const field = document.getForm().createTextField('saved');
+    field.addToPage(page, { x: 20, y: 20, width: 100, height: 20 });
+    field.setText('SAVED');
+    page.node.set(
+      PDFName.of('AA'),
+      document.context.obj({ O: { S: 'JavaScript', JS: 'do not execute' } }),
+    );
+  }
+  return {
+    name: 'private-marker-scan.pdf',
+    mimeType: 'application/pdf',
+    buffer: Buffer.from(await document.save()),
+  };
+}
+
+function imageBytes(document: PDFDocument) {
+  return document.context
+    .enumerateIndirectObjects()
+    .flatMap(([, object]) =>
+      object instanceof PDFRawStream &&
+      object.dict.get(PDFName.of('Subtype')) === PDFName.of('Image')
+        ? [Buffer.from(object.getContents()).toString('base64')]
+        : [],
+    );
+}
+
+test('merges scanned PDFs with real document features as original PDF pages after consent, offline', async ({
+  page,
+  context,
+}, testInfo) => {
+  await page.goto('/');
+  await expect(
+    page.getByRole('status').filter({ hasText: 'Ready offline' }),
+  ).toBeVisible();
+  await context.setOffline(true);
+  await page.reload();
+  await page.getByRole('button', { name: 'PDF Toolkit' }).click();
+  const scan = await scannedFixture(false, true);
+  await page
+    .getByLabel('Choose PDFs')
+    .setInputFiles([scan, await fixture('second', 350)]);
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  const merge = page.getByRole('button', { name: 'Merge PDFs', exact: true });
+  await expect(merge).toBeDisabled();
+  await expect(
+    page.getByLabel('PDF feature changes', { exact: true }),
+  ).toContainText('digital signatures will not remain valid');
+  await page
+    .getByLabel('I understand and accept these PDF feature changes.')
+    .check();
+  await merge.click();
+  await expect(page.getByRole('link', { name: 'Download PDF' })).toBeVisible();
+  await expect(
+    page.getByText('Preview ready. Review each page before saving.'),
+  ).toBeVisible();
+  await page.screenshot({
+    path: testInfo.outputPath('scanned-pdf-merge.png'),
+    fullPage: true,
+  });
+  const pending = page.waitForEvent('download');
+  await page.getByRole('link', { name: 'Download PDF' }).click();
+  const output = await PDFDocument.load(
+    await readFile((await (await pending).path())!),
+  );
+  expect(output.getPageCount()).toBe(2);
+  expect(imageBytes(output)).toEqual(
+    imageBytes(await PDFDocument.load(scan.buffer)),
+  );
+  expect(output.getForm().getFields()).toHaveLength(0);
+  expect(output.catalog.has(PDFName.of('StructTreeRoot'))).toBe(false);
+  expect(output.getPage(0).node.has(PDFName.of('AA'))).toBe(false);
+  // Selecting different input files must revoke the previous acknowledgement.
+  await page.getByLabel('Choose PDFs').setInputFiles([scan, scan]);
+  await expect(
+    page.getByLabel('I understand and accept these PDF feature changes.'),
+  ).not.toBeChecked();
+  await expect(merge).toBeDisabled();
+});
+
+test('merges scans above the preview image limit without re-encoding or blocking the PDF download', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'PDF Toolkit' }).click();
+  const scan = await scannedFixture(true);
+  await page
+    .getByLabel('Choose PDFs')
+    .setInputFiles([scan, await fixture('second', 350)]);
+  await expect(
+    page.getByText(/Some images exceed the preview's 24-megapixel limit/),
+  ).toBeVisible();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  const merge = page.getByRole('button', { name: 'Merge PDFs', exact: true });
+  await expect(merge).toBeEnabled();
+  await merge.click();
+  await expect(page.getByRole('link', { name: 'Download PDF' })).toBeVisible();
+  const pending = page.waitForEvent('download');
+  await page.getByRole('link', { name: 'Download PDF' }).click();
+  const output = await PDFDocument.load(
+    await readFile((await (await pending).path())!),
+  );
+  expect(output.getPageCount()).toBe(2);
+  expect(imageBytes(output)).toEqual(
+    imageBytes(await PDFDocument.load(scan.buffer)),
+  );
 });
